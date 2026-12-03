@@ -239,8 +239,10 @@ export async function record(chapter, { persona } = {}) {
   h.project = project;
   // A real navigation first: without it, new-headless records the first frames scaled down in a grey frame.
   await page.goto('about:blank');
-  await page.setContent(cardHtml(chapter.card));
-  await sleep((chapter.cardHold ?? 3.5) * 1000);
+  if (chapter.card) {                  // card: null = no title card (e.g. a deck whose cover is slide 1)
+    await page.setContent(cardHtml(chapter.card));
+    await sleep((chapter.cardHold ?? 3.5) * 1000);
+  }
 
   const timeline = [];
   for (const [i, s] of steps.entries()) {
