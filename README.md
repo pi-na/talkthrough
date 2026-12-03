@@ -2,7 +2,7 @@
 
 [![Demo: a 33-second walkthrough recorded and narrated by talkthrough](docs/demo.gif)](docs/demo.mp4)
 
-<sub>▶️ This whole video, voice included, came out of [`projects/example`](projects/example/chapters/01-todos.mjs) with one command, no editing. The GIF has no sound: [watch the mp4 with voice](docs/demo.mp4).</sub>
+<sub>▶️ This whole video, voice included, came out of [`projects/example`](projects/example/chapters/01-todos.mjs) with one command, no editing. The GIF has no sound: [download the mp4 with voice](https://github.com/pi-na/talkthrough/raw/main/docs/demo.mp4).</sub>
 
 **Narration-first screen recordings.** Write a walkthrough as a list of `{ say, do }` steps; talkthrough voices each line with OpenAI TTS, then drives your app with Playwright *while that line plays*. Voice and picture are in sync by construction: no timeline editing, ever.
 
