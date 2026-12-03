@@ -1,0 +1,12 @@
+# Your own projects stay out of this repo (each can be its own private git repo cloned here).
+projects/*
+!projects/example/
+projects/example/out/
+projects/*/build/
+node_modules/
+*.mp4
+*.webm
+*.m4a
+*.mp3
+.env*
+.DS_Store

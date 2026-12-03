@@ -1,0 +1,14 @@
+{
+  "name": "talkthrough",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Narration-first screen recordings: AI voice sets the pace, Playwright plays the app in sync.",
+  "scripts": {
+    "example": "node engine/run.mjs example"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
