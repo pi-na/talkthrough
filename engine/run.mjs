@@ -1,5 +1,5 @@
 // node engine/run.mjs <project> [chapter-id ...]   (no ids = every chapter of project.mjs, in order)
-// Records each chapter and assembles <outDir>/<file>.mp4, sin-voz/<file>_sin-voz.mp4 and <file>.srt.
+// Records each chapter and assembles <outDir>/<file>.mp4, silent/<file>_silent.mp4 and <file>.srt.
 const [name, ...ids] = process.argv.slice(2);
 if (!name) { console.error('usage: node engine/run.mjs <project> [chapter-id ...]'); process.exit(2); }
 process.env.WV_PROJECT = name;

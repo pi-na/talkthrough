@@ -1,122 +1,122 @@
-# CLAUDE.md: videos de walkthrough narrados con IA
+# CLAUDE.md: AI-narrated walkthrough videos
 
-Este repo convierte la explicación desordenada de un sistema en una **serie de videos cortos, uno por proceso**. Lo típico es partir de la grabación de una meet donde alguien mostró la app, con interrupciones y trabas. Cada video se graba de nuevo sobre la app real, con **voz de IA (OpenAI TTS)**, subtítulos y un **guion** con tiempos para que una persona lo lea con su voz si quiere.
+This repo turns a messy explanation of a system into a **series of short videos, one per process**. The usual source is the recording of a meeting where someone demoed the app, with interruptions and stumbles. Each video is recorded again on the real app, with an **AI voice (OpenAI TTS)**, subtitles, and a **timed script** that a person can read with their own voice.
 
-Antes de arrancar, leé **[TIPS.md](TIPS.md)**: tiene los descubrimientos y las trampas. El proyecto de referencia es `projects/example/`.
+Read **[TIPS.md](TIPS.md)** before you start: it has the discoveries and pitfalls. The reference project is `projects/example/`.
 
-Idioma: la conversación con el usuario, en su idioma; el código, en inglés; **la narración, en el idioma del público del video**.
+Language: talk to the user in their language. Write code in English. Write **the narration in the language of the video's audience**.
 
-## Cómo funciona (la idea central)
+## How it works (the core idea)
 
-**La narración se genera primero y manda el ritmo.** Cada capítulo es una lista de pasos `{ say, do }`. El motor:
+**The narration is generated first and sets the pace.** A chapter is a list of `{ say, do }` steps. The engine:
 
-1. Genera el audio de cada `say` con OpenAI TTS (`gpt-4o-mini-tts`, cacheado por hash en `build/tts/`). Así sabe cuánto dura cada párrafo antes de abrir el browser.
-2. Abre un Chrome headless que graba video y muestra una placa de título. Por cada paso corre `do` (clicks, tipeo, resaltados) **mientras el reloj avanza lo que dura su audio**, y anota en qué segundo empezó el paso (`build/<id>/timeline.json`).
-3. Ensambla con ffmpeg. Pone cada clip de audio en el segundo exacto en que empezó su paso (`adelay` + `amix` + `loudnorm`), con video H.264. Escribe también el `.srt` y la versión sin voz.
+1. Voices every `say` with OpenAI TTS (`gpt-4o-mini-tts`, cached by hash in `build/tts/`), so it knows how long each paragraph lasts before the browser opens.
+2. Opens a headless Chrome that records video and shows a title card. For each step it runs `do` (clicks, typing, highlights) **while the clock advances by the length of that step's audio**, and writes the second each step started to `build/<id>/timeline.json`.
+3. Assembles with ffmpeg. Each audio clip goes at the exact second its step started (`adelay` + `amix` + `loudnorm`), over H.264 video. It also writes the `.srt` and the silent version.
 
-Voz e imagen quedan sincronizadas **por construcción**, sin editar a mano. Cambiar un texto = regrabar ese capítulo.
+Voice and picture are in sync **by construction**, with no hand editing. Changing a sentence means re-recording that chapter.
 
-**El cursor**: Chrome headless no dibuja mouse, así que el motor inyecta uno (SVG) que sigue los `mousemove` reales y dibuja una onda en cada click. `h.click` mueve el mouse con easing hasta el elemento y recién ahí clickea. El cursor es un `popover` del top layer y se vuelve a abrir cuando hay un diálogo modal, para que el modal no lo tape.
+**The cursor**: headless Chrome draws no mouse, so the engine injects one (SVG) that follows the real `mousemove` events and ripples on every click. `h.click` glides the mouse to the element with easing, and only then clicks. The cursor is a top-layer `popover` that is re-shown whenever a modal dialog is open, so the modal can't cover it.
 
-## Estructura
+## Layout
 
 ```
-engine/lib.mjs       motor: TTS, cursor falso, resaltados, record(), assemble()
-engine/run.mjs       node engine/run.mjs <proyecto> [capítulo ...]   (sin ids = todos)
-engine/script.mjs    node engine/script.mjs <proyecto>               → GUION.md en outDir
-engine/probe.mjs     node engine/probe.mjs <proyecto> <persona|-> <probe.mjs>   (explorar sin grabar)
-projects/<p>/project.mjs     app, URL, personas, login, voz, carpeta de salida, orden de capítulos
-projects/<p>/chapters/*.mjs  un archivo por video
-projects/<p>/NOTES.md        lo específico del proyecto (datos que usa cada capítulo, cómo levantar la app)
-projects/<p>/build/          (ignorado) tts, videos crudos, timelines, storage states, capturas
+engine/lib.mjs       engine: TTS, fake cursor, highlights, record(), assemble()
+engine/run.mjs       node engine/run.mjs <project> [chapter ...]    (no ids = all)
+engine/script.mjs    node engine/script.mjs <project>               → SCRIPT.md in outDir
+engine/probe.mjs     node engine/probe.mjs <project> <persona|-> <probe.mjs>   (explore without recording)
+projects/<p>/project.mjs     app, URL, personas, login, voice, output folder, chapter order
+projects/<p>/chapters/*.mjs  one file per video
+projects/<p>/NOTES.md        project-specific notes (data each chapter uses, how to run the app)
+projects/<p>/build/          (ignored) tts, raw videos, timelines, storage states, screenshots
 ```
 
-**Los proyectos reales no van en este repo**: `projects/*` está en `.gitignore`, salvo `example`. Cada proyecto vive en su propio repo privado, clonado en `projects/<nombre>`. Este repo es público: nada de un cliente, de su negocio ni de sus datos entra acá. Eso incluye los ejemplos de TIPS.md.
+**Real projects do not go in this repo**: `projects/*` is git-ignored except `example`. Each project lives in its own private repo, cloned into `projects/<name>`. This repo is public: nothing about a client, their business or their data goes here, and that includes the examples in TIPS.md.
 
-Salida (en el `outDir` del proyecto): `NN - Título.mp4` (con voz), `NN - Título.srt`, `sin-voz/NN - Título_sin-voz.mp4` y `GUION.md`.
+Output (in the project's `outDir`): `NN - Title.mp4` (voiced), `NN - Title.srt`, `silent/NN - Title_silent.mp4` and `SCRIPT.md`.
 
-## El proceso, de punta a punta
+## The process, end to end
 
-La primera serie real (8 capítulos) tomó unas 2 h de exploración y armado, y ~35 min de escritura y grabación. **Preguntá el tiempo disponible al arrancar**: con poco tiempo, hacé menos capítulos y acciones más simples, y grabá en paralelo desde temprano.
+The first real series (8 chapters) took about 2 h of exploration and setup, plus ~35 min of writing and recording. **Ask how much time is available up front**: with little time, make fewer chapters with simpler actions, and record in parallel from early on.
 
-### 1. Entender qué se explicó (fuente: la meet)
+### 1. Understand what was explained (source: the meeting)
 
-- `ffprobe` para la duración real.
-- **Transcribir** con Whisper u otra herramienta, con `--language` = **el idioma hablado**. Si le pasás otro, Whisper **traduce**, y mal. Si no sabés el idioma, transcribí un chunk primero.
-- Pasar la transcripción a líneas `[mm:ss] texto` para leerla con tiempos.
-- **Qué se ve en cada momento**: capturas por cambio de escena y una hoja de contacto (los comandos están en TIPS.md). Sirve para ubicar cada proceso y para detectar lo que **no puede salir**: caras, contraseñas dichas o tipeadas, datos reales, pestañas del browser.
+- Use `ffprobe` for the real duration.
+- **Transcribe** with Whisper or similar, with `--language` set to **the spoken language**. With any other language Whisper **translates**, and badly. If unsure, transcribe one chunk first.
+- Turn the transcript into `[mm:ss] text` lines so you can read it with timestamps.
+- **What is on screen when**: take screenshots at scene changes and make a contact sheet (commands in TIPS.md). They help you locate each process and spot what **must not appear**: faces, passwords said or typed, real data, browser tabs.
 
-### 2. Armar los capítulos
+### 2. Plan the chapters
 
-- Un capítulo = un proceso con principio y fin, de 1 a 3 minutos. Agrupá lo que en la meet quedó desparramado y ordenalo según cómo lo vive el usuario: entrar → listar → cargar → errores → tareas de admin → corregir → etc.
-- **El guion describe el sistema de HOY, no lo que se dijo en la meet**: verificá cada regla contra la spec o la documentación del proyecto. Quien presenta se equivoca o describe versiones viejas.
-- Cada video se graba con el rol que hace ese proceso (usuario, admin…).
+- One chapter = one process with a beginning and an end, 1 to 3 minutes long. Group what was scattered across the meeting, and order by how users live it: sign in → list → create → errors → admin tasks → fix → etc.
+- **The script describes TODAY's system, not what was said in the meeting**. Check every rule against the project's spec or documentation: presenters make mistakes or describe old versions.
+- Record each video with the role that actually does that process (user, admin…).
 
-### 3. Preparar el entorno de grabación (nunca datos reales, nunca prod)
+### 3. Prepare the recording environment (never real data, never prod)
 
-- Un **build de producción** de la app, sin overlays de dev ni compilación on-demand, que congela la imagen. Contra una **base local con datos ficticios**, con el mail en modo captura o desactivado.
-- Personas de prueba con contraseña conocida (`project.setup()`). El login se hace fuera de cámara y se graba ya logueado, salvo en un capítulo de bienvenida que muestre el login.
-- Si la app tiene números que calcula un job programado, **corré el job a mano** antes de grabar. Si no, las pantallas salen en cero.
-- Fijá la región del Chrome de Playwright según el público (formato de fechas): ver TIPS.md.
+- Use a **production build** of the app: no dev overlays, and no on-demand compilation, which freezes the picture. Run it against a **local database with fictitious data**, with email in capture mode or disabled.
+- Give test personas a known password (`project.setup()`). Sign in off camera and record already logged in, except for a welcome chapter that shows the login.
+- If the app has numbers computed by a scheduled job, **run the job by hand** before recording, or the screens show zeros.
+- Set the Playwright Chrome's region for the audience (date formats): see TIPS.md.
 
-### 4. Explorar antes de escribir
+### 4. Explore before writing
 
-- Sacá una captura de cada pantalla por persona y armá **probes** (`engine/probe.mjs`) de cada diálogo: abrirlo y leer sus textos y roles, **sin confirmar nada que mute datos**. Así salen los nombres accesibles exactos para los selectores.
-- Anotá en `NOTES.md` qué registros usa cada capítulo y cuáles muta (crear, pagar, cancelar…). Un capítulo que muta **no es idempotente**: para regrabarlo hace falta otro registro.
+- Screenshot every screen per persona and write **probes** (`engine/probe.mjs`) for every dialog: open it and read its texts and roles, **without confirming anything that mutates data**. That gives you the exact accessible names for selectors.
+- Write down in `NOTES.md` which records each chapter uses and which it mutates (create, pay, cancel…). A chapter that mutates data **is not idempotent**: re-recording it needs a different record.
 
-### 5. Escribir los capítulos
+### 5. Write the chapters
 
-Formato (ver `projects/example/chapters/01-todos.mjs`):
+Format (see `projects/example/chapters/01-todos.mjs`):
 
 ```js
 export default {
   id: '03-new-item', file: '03 - Creating an item', persona: 'user',
   card: { kicker: 'Series · 3 of 8', title: 'Creating an item', sub: 'From the form to a saved item' },
-  cardHold: 3.5,                       // segundos de placa antes del primer paso
+  cardHold: 3.5,                       // seconds of title card before the first step
   steps: [
-    { say: 'Texto narrado…', do: async (h) => { await h.goto('/x'); await h.click(h.page.getByRole('button', { name: 'Save' })); } },
-    { say: '…', at: 1.5, gap: 0.45 },  // at: retrasa la acción dentro del párrafo; gap: silencio después
+    { say: 'Narrated text…', do: async (h) => { await h.goto('/x'); await h.click(h.page.getByRole('button', { name: 'Save' })); } },
+    { say: '…', at: 1.5, gap: 0.45 },  // at: delay the action within the paragraph; gap: silence after it
   ],
 };
 ```
 
-Helpers (`h`): `goto`, `click`, `type`, `move`, `moveTo`, `scroll`, `select`, `highlight(loc | [locs], ms)` (recuadro naranja que oscurece el resto; con varios locators, la unión), `sleep`, `h.page` y `h.project`.
+Helpers (`h`): `goto`, `click`, `type`, `move`, `moveTo`, `scroll`, `select`, `highlight(loc | [locs], ms)` (an orange box that dims everything else; with several locators, their union), `sleep`, `h.page` and `h.project`.
 
-Reglas de narración:
+Narration rules:
 
-- Párrafos de 1 a 3 frases, en segunda persona.
-- Los botones y las pantallas se nombran como se ven. Nada que la pantalla contradiga.
-- Las siglas que el TTS lee mal se escriben como se dicen ("A C H").
-- Las acciones van **dentro** del tiempo del párrafo. Si una acción dura un poco más que la voz, queda silencio, y está bien. Si dura mucho más, alargá el texto o partí el paso.
+- Paragraphs of 1 to 3 sentences, in the second person.
+- Name buttons and screens exactly as they appear. Never say anything the screen contradicts.
+- Spell out acronyms the TTS mispronounces ("A C H").
+- Actions go **inside** their paragraph's time. If an action runs a bit longer than the voice, a short silence is fine. If it runs much longer, lengthen the text or split the step.
 
-### 6. Grabar
+### 6. Record
 
-- `node engine/run.mjs <proyecto> <id>`. Para grabar varios capítulos en paralelo, lanzalos como procesos separados (`(node engine/run.mjs p 02 > build/log-02.txt 2>&1 &)`), en tandas de ~4 en una máquina de 16 GB.
-- Un paso que falla deja `build/<id>/fail-step-<n>.png` y corta ese capítulo. Arreglá el selector y regrabá **solo ese**: el TTS está cacheado.
-- Antes de regrabar un capítulo que muta datos, revisá el estado y cambiá el registro objetivo si hace falta.
+- `node engine/run.mjs <project> <id>`. To record several chapters in parallel, launch separate processes (`(node engine/run.mjs p 02 > build/log-02.txt 2>&1 &)`), in batches of ~4 on a 16 GB machine.
+- A failing step leaves `build/<id>/fail-step-<n>.png` and stops that chapter. Fix the selector and re-record **only that chapter**: TTS is cached.
+- Before re-recording a chapter that mutates data, check the state and switch the target record if needed.
 
-### 7. Revisar
+### 7. Review
 
-- Hoja de contacto de cada video (`ffmpeg … tile`, en TIPS.md) y el último cuadro: ¿la pantalla muestra lo que dice la voz? ¿Hay pantallas de carga, diálogos que no se abrieron, un click que fue a otro lado?
-- El agente no escucha el audio: pedile al usuario que revise la voz.
+- Make a contact sheet of each video (`ffmpeg … tile`, in TIPS.md) and look at its last frame. Does the screen show what the voice says? Are there loading screens, dialogs that didn't open, clicks that went somewhere else?
+- The agent can't hear the audio: ask the user to check the voice.
 
-### 8. Entregar y limpiar
+### 8. Deliver and clean up
 
-- `node engine/script.mjs <proyecto>` → `GUION.md` con el minuto de cada párrafo, para leerlo sobre la versión sin voz.
-- Apagá el servidor de grabación y borrá lo que dejaste en el checkout de la app. Reportá qué datos de la base local cambiaron y qué configuración del sistema tocaste (p. ej. `defaults write`).
-- Si la voz final va a ser humana o un clon, alcanza con el video sin voz y `GUION.md`. El motor admite otro TTS: cambiá `tts()` en `engine/lib.mjs`.
+- `node engine/script.mjs <project>` writes `SCRIPT.md` with the start time of each paragraph, to read over the silent version.
+- Stop the recording server and remove whatever you left in the app's checkout. Report which local data changed and which system settings you touched (e.g. `defaults write`).
+- If the final voice will be a human or a voice clone, the silent video plus `SCRIPT.md` are enough. The engine accepts another TTS: swap `tts()` in `engine/lib.mjs`.
 
-## Proyecto nuevo
+## New project
 
-1. Creá `projects/<nuevo>/` (idealmente su propio repo privado clonado ahí) copiando `projects/example/`. Ajustá en `project.mjs`:
-   - `appUrl`, `outDir`, `viewport`, `personas`, `setup()` y `login()`;
-   - `appDir`, si querés usar el Playwright de la app en vez del de este repo;
-   - `openaiKeyFile`, si la clave no viene en `OPENAI_API_KEY`.
-2. Probá el pipeline sin la app con `00-smoke` y `WV_OUT=<carpeta temporal>`.
-3. Seguí el proceso desde el paso 1. Lo específico del proyecto va a su `NOTES.md`; lo que sirva para cualquier proyecto, a TIPS.md, sin datos del cliente.
+1. Create `projects/<new>/`, ideally its own private repo cloned there, by copying `projects/example/`. In `project.mjs`, set:
+   - `appUrl`, `outDir`, `viewport`, `personas`, `setup()` and `login()`;
+   - `appDir`, if you want to use the app's own Playwright instead of this repo's;
+   - `openaiKeyFile`, if the key does not come from `OPENAI_API_KEY`.
+2. Test the pipeline without the app with `00-smoke` and `WV_OUT=<temp folder>`.
+3. Follow the process from step 1. Project-specific notes go in its `NOTES.md`. Anything useful for every project goes in TIPS.md, without client data.
 
-## Seguridad y privacidad
+## Security and privacy
 
-- Nunca grabes contra prod ni con datos reales de clientes, aunque la app local los tenga.
-- La clave de OpenAI se lee de `OPENAI_API_KEY` o del archivo `openaiKeyFile`. Nunca va al repo ni a la salida, y nunca se imprime.
-- `build/` (storage states con cookies de sesión, videos crudos) está en `.gitignore`. Los videos finales tampoco se commitean.
+- Never record against prod or with real customer data, even if the local app has it.
+- The OpenAI key is read from `OPENAI_API_KEY` or from the `openaiKeyFile` file. It never goes into the repo or the output, and it is never printed.
+- `build/` (storage states with session cookies, raw videos) is git-ignored. Final videos are not committed either.

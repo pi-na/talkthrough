@@ -1,5 +1,9 @@
 # talkthrough 🎙️🖱️
 
+[![Demo: a 33-second walkthrough recorded and narrated by talkthrough](docs/demo.gif)](docs/demo.mp4)
+
+<sub>▶️ This whole video, voice included, came out of [`projects/example`](projects/example/chapters/01-todos.mjs) with one command, no editing. The GIF has no sound: [watch the mp4 with voice](docs/demo.mp4).</sub>
+
 **Narration-first screen recordings.** Write a walkthrough as a list of `{ say, do }` steps; talkthrough voices each line with OpenAI TTS, then drives your app with Playwright *while that line plays*. Voice and picture are in sync by construction: no timeline editing, ever.
 
 - 🖱️ A visible cursor that glides to each button and ripples on click (headless Chrome draws none, so it's injected and kept above modal dialogs).
@@ -25,7 +29,7 @@ Requires Node 22+, `ffmpeg`/`ffprobe` and an OpenAI API key.
 ```bash
 npm install && npx playwright install chromium
 OPENAI_API_KEY=sk-... node engine/run.mjs example      # → projects/example/out/
-node engine/script.mjs example                          # timed script (GUION.md)
+node engine/script.mjs example                          # timed script (SCRIPT.md)
 ```
 
 ## How it works
@@ -38,7 +42,7 @@ Change a sentence → re-record that chapter (a couple of minutes, TTS is cached
 
 ## Docs
 
-- [CLAUDE.md](CLAUDE.md): the full process, written so a coding agent can run a whole series (in Spanish).
-- [TIPS.md](TIPS.md): pitfalls and discoveries (in Spanish).
+- [CLAUDE.md](CLAUDE.md): the full process, written so a coding agent can run a whole series.
+- [TIPS.md](TIPS.md): pitfalls and discoveries.
 
 Your own projects go in `projects/<name>/` and are git-ignored; keep each one in its own private repo.

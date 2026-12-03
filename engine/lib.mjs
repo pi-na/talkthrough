@@ -311,7 +311,7 @@ export function assemble({ chapter, raw, timeline, total }, finalDir) {
   const mix = `${withAudio.map((_, k) => `[a${k}]`).join('')}amix=inputs=${withAudio.length}:normalize=0:dropout_transition=0,apad,atrim=0:${total.toFixed(3)},loudnorm=I=-16:TP=-1.5:LRA=11[out]`;
   const narr = join(outDir, 'narration.m4a');
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex', [...filters, mix].join(';'), '-map', '[out]', '-c:a', 'aac', '-b:a', '160k', narr]);
-  const silent = join(finalDir, 'sin-voz', `${name}_sin-voz.mp4`);
+  const silent = join(finalDir, 'silent', `${name}_silent.mp4`);
   mkdirSync(dirname(silent), { recursive: true });
   const vf = 'fps=30,format=yuv420p';
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-t', total.toFixed(3), '-vf', vf, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-tune', 'stillimage', '-an', '-movflags', '+faststart', silent]);

@@ -1,77 +1,77 @@
-# TIPS: descubrimientos y trampas
+# TIPS: discoveries and pitfalls
 
-Lo que costó aprender haciendo series reales. Cada punto dice qué pasó y qué hacer. Sumá los tuyos al final de la sección que corresponda, **sin datos ni reglas de negocio de ningún cliente**: este repo es público.
+Lessons from real series. Each item says what happened and what to do. Add yours at the end of the right section, **without data or business rules from any client**: this repo is public.
 
-## Transcripción de la meet
+## Transcribing the meeting
 
-- **Un `--language` equivocado produce una traducción.** Si la meet está en inglés y le pedís `es`, Whisper devuelve el texto traducido, y mal: los términos del dominio quedan irreconocibles. Antes de transcribir todo, confirmá el idioma: preguntá o probá con un minuto.
-- **Alucinaciones en los silencios.** Whisper inventa frases en los tramos sin voz ("Subtítulos realizados por la comunidad de Amara.org", la misma frase repetida cada 30 s antes de que arranque la meet). Ignorá lo que cae en silencios largos.
-- **A veces solo quedó grabada la voz de quien compartía la pantalla**, sin las preguntas del resto. Las respuestas sin pregunta se entienden por el contexto: no inventes la pregunta.
-- **Lo que se dijo en la meet no es la verdad.** Quien presenta se equivoca o describe una versión vieja. Cada regla del guion se verifica contra la spec actual.
-- Las meets incluyen cosas que **no pueden salir** en un video: contraseñas dichas en voz alta, las caras de la grilla, pestañas del browser. Por eso se graba todo de nuevo en vez de cortar la meet.
+- **A wrong `--language` gives you a translation.** If the meeting is in English and you ask for `es`, Whisper returns a translation, and a bad one: domain terms become unrecognizable. Confirm the language before transcribing everything: ask, or try one minute.
+- **Hallucinations in silences.** Whisper invents sentences over stretches with no speech ("Subtitles by the Amara.org community", the same sentence repeated every 30 s before the meeting starts). Ignore whatever falls inside long silences.
+- **Sometimes only the screen-sharer's voice was recorded**, without anyone else's questions. Answers without their question make sense from context: don't invent the question.
+- **What was said in the meeting is not the truth.** Presenters make mistakes or describe an old version. Check every rule in the script against the current spec.
+- Meetings contain things that **must not appear** in a video: passwords said out loud, the participants' faces, browser tabs. That's why everything is re-recorded instead of cutting the meeting.
 
-## Ver qué hay en un video largo sin mirarlo entero
+## Seeing what's in a long video without watching it all
 
 ```bash
-# capturas en cada cambio de escena (umbral 0.08 sirve para capturas de pantalla)
+# a frame at every scene change (threshold 0.08 works for screen recordings)
 ffmpeg -i in.mp4 -vf "select='gt(scene,0.08)',scale=480:-1" -vsync vfr frames/f_%04d.jpg
-# hoja de contacto: 1 cuadro cada 7 s, 6×4
+# contact sheet: one frame every 7 s, 6×4
 ffmpeg -i out.mp4 -vf "fps=1/7,scale=360:-1,tile=6x4" -frames:v 1 sheet.jpg
-# un cuadro puntual (p. ej. el final, para ver dónde terminó la pantalla)
+# a single frame (e.g. the end, to see where the screen ended up)
 ffmpeg -ss 90 -i out.mp4 -frames:v 1 -vf scale=720:-1 last.jpg
 ```
 
-Ojo: `showinfo` (para los timestamps de escena) escribe en el nivel `info`; con `-v error` no sale nada.
+Note: `showinfo` (for scene timestamps) logs at the `info` level; with `-v error` it prints nothing.
 
-## Sincronía y armado
+## Sync and assembly
 
-- **Narración primero, acción dentro del tiempo del párrafo.** Eso es lo que evita tener que editar. Cada paso dura `max(audio + gap, acción)`. El motor imprime `narr` y `action` por paso: si `action` supera mucho a `narr`, va a quedar un silencio largo. Alargá el texto o acelerá la acción (`delay` del tipeo, `sleep`).
-- La placa de título necesita **`cardHold`** (3,5 s). Si el primer paso navega enseguida, la placa dura una fracción de segundo y parece un glitch.
-- **Los primeros cuadros salen achicados dentro de un marco gris** si la página no navegó todavía: es un artefacto del new-headless con `recordVideo`. El motor hace `goto('about:blank')` antes de `setContent` de la placa. No lo saques.
-- `loudnorm=I=-16:TP=-1.5:LRA=11` en la pista de narración la deja pareja entre capítulos.
-- x264 con `-tune stillimage -crf 18` deja nítido el texto de la UI, en unos 5 MB por minuto. `-preset medium` alcanza; `slow` tarda mucho más cuando se graba en paralelo.
-- Si un `.mp4` da `moov atom not found`, todavía se está escribiendo: esperá al `DONE`.
+- **Narration first, actions inside the paragraph's time.** That's what makes editing unnecessary. Each step lasts `max(audio + gap, action)`. The engine prints `narr` and `action` per step: if `action` is much longer than `narr`, there will be a long silence. Lengthen the text or speed up the action (typing `delay`, `sleep`).
+- The title card needs **`cardHold`** (3.5 s). If the first step navigates right away, the card lasts a fraction of a second and looks like a glitch.
+- **The first frames come out scaled down inside a grey frame** if the page hasn't navigated yet: an artifact of new-headless with `recordVideo`. The engine does `goto('about:blank')` before the title card's `setContent`. Don't remove it.
+- `loudnorm=I=-16:TP=-1.5:LRA=11` on the narration track keeps loudness even across chapters.
+- x264 with `-tune stillimage -crf 18` keeps UI text sharp at about 5 MB per minute. `-preset medium` is enough; `slow` takes much longer when recording in parallel.
+- If an `.mp4` says `moov atom not found`, it's still being written: wait for `DONE`.
 
-## Chrome headless
+## Headless Chrome
 
-- **La grabación no tiene cursor.** El motor inyecta uno (SVG) que sigue los `mousemove` y dibuja una onda en cada click. Para que se vea, los clicks pasan por `h.click`, que **mueve** el mouse con easing antes de clickear. Un `locator.click()` directo "teletransporta" el cursor.
-- **Los diálogos modales tapan el cursor** porque están en el top layer. Por eso el cursor es un `popover="manual"` y se vuelve a abrir (`hidePopover` + `showPopover`) cuando hay un diálogo abierto, para quedar encima. Los resaltados hacen lo mismo.
-- **El headless shell no tiene visor de PDF**: un `<iframe>` con un blob PDF sale en blanco. Usá `chromium.launch({ channel: 'chromium' })` (el Chromium completo en new-headless), que sí lo tiene. Es lo que hace `launch()`.
-- **En macOS, el formato de `<input type=date>` sale de la región del sistema**, no de `--lang` ni del `locale` de Playwright. Con la región en `es_AR`/`en_AR`, las fechas salen `dd/mm/yyyy`. Playwright no deja pasar `-AppleLocale en_US` como argumento (lo toma como URL), así que hay que fijarla por dominio:
+- **The recording has no cursor.** The engine injects one (SVG) that follows `mousemove` and ripples on every click. To show it moving, clicks go through `h.click`, which **glides** the mouse with easing before clicking. A direct `locator.click()` teleports the cursor.
+- **Modal dialogs cover the cursor**, because they live in the top layer. So the cursor is a `popover="manual"` that is re-shown (`hidePopover` + `showPopover`) while a dialog is open, to stay on top. Highlights do the same.
+- **The headless shell has no PDF viewer**: an `<iframe>` with a PDF blob renders blank. Use `chromium.launch({ channel: 'chromium' })` (full Chromium in new-headless mode), which has one. `launch()` already does this.
+- **On macOS, the `<input type=date>` format follows the system region**, not `--lang` or Playwright's `locale`. With a non-US region (e.g. `en_GB`, `es_ES`), dates show as `dd/mm/yyyy`. Playwright won't accept `-AppleLocale en_US` as an argument (it treats it as a URL), so set it per app domain:
   ```bash
   defaults write chrome-headless-shell AppleLocale en_US
   for d in com.google.chrome.for.testing com.google.chrome.for.testing.helper com.google.chrome.for.testing.helper.renderer; do defaults write $d AppleLocale en_US; done
   ```
-  Hace falta **también en los helpers**, porque el renderer es el que formatea la fecha. Solo afecta al Chrome de pruebas y se deshace con `defaults delete <dominio> AppleLocale`. Avisale al usuario que quedó puesto.
-- El viewport define el tamaño del video. Una app chica en 1440×900 queda perdida en el medio: bajá el viewport (p. ej. 960×600, como en `example`). Para una app de escritorio densa, 1440×900 va bien.
-- El video arranca al crear la página: los tiempos del timeline se miden desde ahí.
+  The helpers need it **too**, because the renderer is what formats the date. It only affects the test Chrome, and `defaults delete <domain> AppleLocale` undoes it. Tell the user it's set.
+- The viewport sets the video size. A small app in 1440×900 looks lost in the middle: lower the viewport (e.g. 960×600, as in `example`). For a dense desktop app, 1440×900 works well.
+- The video starts when the page is created: timeline times are measured from there.
 
-## Selectores que fallaron (y cómo quedaron)
+## Selectors that failed (and what replaced them)
 
-- `getByText('X').first()` puede elegir un elemento **oculto** (una opción de un menú cerrado), y el `waitFor` visible vence a los 15 s. Usá `.filter({ visible: true }).first()` o acotalo (`getByRole('table').getByText(...)`).
-- `getByRole('main').getByRole('button', …)` no encontró botones que estaban a la vista: la página no tenía `<main>` donde se suponía. `getByText('Send now', { exact: true }).filter({ visible: true })` funcionó.
-- Un ancestro por XPath (`xpath=ancestor::div[2]`) puede resolver a dos elementos y fallar en modo estricto. Agregá `.first()`.
-- **`.or()` puede clickear el elemento equivocado**: `getByRole('tab', { name: 'X' }).or(getByRole('link', { name: 'X' }))` fue al link del menú lateral, no a la pestaña, y la narración quedó hablando de otra pantalla. Acotá al contenedor.
-- Los selects custom (un botón `role=combobox` + un `<select>` oculto) se abren clickeando el botón y la opción se elige con `getByRole('option', { name })`. Los toggles pueden ser `role=switch` o `role=checkbox`: probá los dos con un `.or()` **acotado**.
-- En los inputs de fecha, hacé `fill('2027-01-15')` (ISO) después de un `h.click` en el campo. Tipear dígito a dígito depende del formato regional.
+- `getByText('X').first()` can pick a **hidden** element (an option of a closed menu), and then the visible `waitFor` times out at 15 s. Use `.filter({ visible: true }).first()`, or scope it (`getByRole('table').getByText(...)`).
+- `getByRole('main').getByRole('button', …)` missed buttons that were on screen: the page had no `<main>` where expected. `getByText('Send now', { exact: true }).filter({ visible: true })` worked.
+- An XPath ancestor (`xpath=ancestor::div[2]`) can resolve to two elements and fail strict mode. Add `.first()`.
+- **`.or()` can click the wrong element**: `getByRole('tab', { name: 'X' }).or(getByRole('link', { name: 'X' }))` hit the sidebar link instead of the tab, and the narration ended up describing another screen. Scope to the container.
+- Custom selects (a `role=combobox` button plus a hidden `<select>`) open by clicking the button, and the option is picked with `getByRole('option', { name })`. Toggles can be `role=switch` or `role=checkbox`: try both with a **scoped** `.or()`.
+- For date inputs, `h.click` the field and then `fill('2027-01-15')` (ISO). Typing digit by digit depends on the regional format.
 
-## Datos y estado
+## Data and state
 
-- **Un capítulo que muta datos no es idempotente.** Regrabar "devolver el registro X" falla si X ya está devuelto. Antes de regrabar, mirá el estado y elegí otro registro. Anotá en `NOTES.md` qué usa y qué cambia cada capítulo.
-- Grabar en paralelo es seguro si los capítulos tocan **registros distintos**. Si uno cambia algo que otro muestra, calculá en qué segundo pasa cada cosa, o grabalos en orden.
-- Los números derivados que calcula un job programado salen en cero si no lo corriste. Pasa a menudo que el servidor de tests de la app desactiva el secreto del cron a propósito: armá un launcher propio que levante el mismo build con un secreto local.
-- Usá el modo de mail de captura de la app: enviar, reenviar y los follow-ups corren de verdad y nunca salen.
+- **A chapter that mutates data is not idempotent.** Re-recording "send record X back" fails if X was already sent back. Before re-recording, check the state and pick another record. Write down in `NOTES.md` what each chapter uses and changes.
+- Recording in parallel is safe when chapters touch **different records**. If one changes something another shows, work out when each happens, or record them in order.
+- Derived numbers computed by a scheduled job show zero unless you run the job. App test servers often disable the cron secret on purpose: write your own launcher that starts the same build with a local secret.
+- Use the app's email capture mode: sends, re-sends and follow-ups really run, and nothing leaves.
 
 ## TTS (OpenAI)
 
-- `gpt-4o-mini-tts` con `instructions` de tono ("calm, friendly product walkthrough… like a colleague showing the tool, no salesy tone") y la voz `cedar` funcionó muy bien. Cuesta centavos por serie.
-- El cache por hash de (modelo, voz, instrucciones, texto) hace que regrabar sea gratis. Cambiar las instrucciones o la voz invalida todo el cache, y está bien: es lo que querés.
-- Las siglas se escriben como se dicen ("A C H"). Los montos y las fechas largas van en palabras ("sixty thousand dollars").
-- Los errores 429/5xx se reintentan con backoff (ya está en `tts()`).
+- `gpt-4o-mini-tts` with tone `instructions` ("calm, friendly product walkthrough… like a colleague showing the tool, no salesy tone") and the `cedar` voice worked very well. It costs cents per series.
+- The cache, keyed by a hash of (model, voice, instructions, text), makes re-recording free. Changing the instructions or the voice invalidates the whole cache, which is what you want.
+- Write acronyms as they're spoken ("A C H"), and long amounts or dates in words ("sixty thousand dollars").
+- 429/5xx errors are retried with backoff (already in `tts()`).
 
-## Tiempo y forma de trabajo
+## Time and ways of working
 
-- **Preguntá el tiempo disponible al arrancar.** Una vez se planearon 11 capítulos y una exploración exhaustiva, y a mitad de camino el usuario dio 35 minutos. Se recortó a 8 capítulos con acciones simples y se grabaron en dos tandas paralelas de 4: entró.
-- Lo que más tiempo ahorra es escribir un capítulo **y lanzarlo enseguida en background** mientras escribís el siguiente. Los fallos aparecen en el primer minuto.
-- Mandale al usuario actualizaciones cortas durante el trabajo.
-- 8 Chrome headless + el server + ffmpeg en un Mac de 16 GB andan (quedó 34 % de memoria libre).
+- **Ask how much time is available up front.** Once, 11 chapters and an exhaustive exploration were planned, and halfway through the user said there were 35 minutes left. It was cut to 8 chapters with simple actions, recorded in two parallel batches of 4, and it fit.
+- The biggest time saver: write a chapter and **launch it right away in the background** while you write the next one. Failures show up in the first minute.
+- Send the user short updates while you work.
+- 8 headless Chromes + the server + ffmpeg on a 16 GB Mac work fine (34 % of memory stayed free).
