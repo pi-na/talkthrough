@@ -262,6 +262,11 @@ export async function record(chapter, { persona } = {}) {
     }
     const now = (Date.now() - t0) / 1000;
     if (now < minEnd) await sleep((minEnd - now) * 1000);
+    const overslept = (Date.now() - t0) / 1000 - Math.max(now, minEnd);
+    if (overslept > 2) {               // a sleep that took far longer than asked: the machine slept or froze
+      await ctx.close(); await browser.close();
+      throw new Error(`[${chapter.id}] step ${i}: the clock jumped ${overslept.toFixed(0)}s (machine asleep?). Keep it awake (caffeinate / a no-sleep lease) and re-record.`);
+    }
     timeline.push({ i, start, dur, say: s.say ?? '', audio: s.audio?.file ?? null, end: (Date.now() - t0) / 1000 });
     console.log(`[${chapter.id}] step ${i} @${start.toFixed(1)}s (${dur.toFixed(1)}s narr, ${(now - start).toFixed(1)}s action)`);
   }

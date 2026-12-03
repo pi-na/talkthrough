@@ -30,6 +30,7 @@ Note: `showinfo` (for scene timestamps) logs at the `info` level; with `-v error
 - **The first frames come out scaled down inside a grey frame** if the page hasn't navigated yet: an artifact of new-headless with `recordVideo`. The engine does `goto('about:blank')` before the title card's `setContent`. Don't remove it.
 - `loudnorm=I=-16:TP=-1.5:LRA=11` on the narration track keeps loudness even across chapters.
 - x264 with `-tune stillimage -crf 18` keeps UI text sharp at about 5 MB per minute. `-preset medium` is enough; `slow` takes much longer when recording in parallel.
+- **Recording runs in real time: keep the machine awake.** A 10-minute chapter recorded while the Mac idled into sleep had a 9-minute hole between two steps (the timeline faithfully recorded the late start). The engine now aborts when a wait oversleeps by more than 2 s. Hold `caffeinate -i` or a no-sleep lease for long recordings.
 - If an `.mp4` says `moov atom not found`, it's still being written: wait for `DONE`.
 
 ## Headless Chrome
